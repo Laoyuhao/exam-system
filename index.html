@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>考试系统</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f7fa; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* 登录页 */
+    .login-box { max-width: 400px; margin: 100px auto; background: white; border-radius: 16px; padding: 40px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+    .login-box h2 { text-align: center; margin-bottom: 24px; color: #2c3e50; }
+    .login-tabs { display: flex; gap: 10px; margin-bottom: 24px; }
+    .login-tab { flex: 1; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; background: white; cursor: pointer; text-align: center; font-weight: 500; transition: all 0.2s; }
+    .login-tab.active { background: #3498db; color: white; border-color: #3498db; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; margin-bottom: 6px; color: #555; font-weight: 500; font-size: 14px; }
+    .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px; transition: border-color 0.3s; font-family: inherit; }
+    .form-group input:focus, .form-group textarea:focus, .form-group select:focus { outline: none; border-color: #3498db; }
+    .form-group textarea { min-height: 100px; resize: vertical; }
+
+    .btn { padding: 12px 24px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: #3498db; color: white; }
+    .btn-primary:hover { background: #2980b9; }
+    .btn-danger { background: #e74c3c; color: white; }
+    .btn-danger:hover { background: #c0392b; }
+    .btn-success { background: #27ae60; color: white; }
+    .btn-success:hover { background: #219a52; }
+    .btn-warning { background: #f39c12; color: white; }
+    .btn-warning:hover { background: #e67e22; }
+    .btn-sm { padding: 6px 14px; font-size: 12px; }
+
+    h1 { color: #2c3e50; margin-bottom: 24px; text-align: center; }
+
+    .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+    .tab { padding: 12px 24px; background: white; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .tab.active { background: #3498db; color: white; }
+
+    .panel { display: none; background: white; border-radius: 12px; padding: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    .panel.active { display: block; }
+
+    .section-title { font-size: 18px; color: #34495e; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid #3498db; }
+
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: #f8f9fa; padding: 16px; border-radius: 10px; text-align: center; }
+    .stat-number { font-size: 28px; font-weight: bold; color: #3498db; }
+    .stat-label { color: #7f8c8d; margin-top: 4px; font-size: 13px; }
+
+    .tag { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+    .tag-1 { background: #e8f5e9; color: #2e7d32; }
+    .tag-2 { background: #fff3e0; color: #e65100; }
+    .tag-3 { background: #e3f2fd; color: #1565c0; }
+    .tag-4 { background: #fce4ec; color: #c2185b; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; font-size: 14px; }
+    th { background: #f8f9fa; color: #555; font-weight: 600; }
+    tr:hover { background: #fafbfc; }
+    .td-actions { display: flex; gap: 6px; }
+
+    .empty-state { text-align: center; padding: 40px; color: #95a5a6; }
+
+    .toast { position: fixed; top: 20px; right: 20px; padding: 14px 24px; color: white; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.2); z-index: 9999; animation: slideIn 0.3s; font-size: 14px; }
+    .toast-ok { background: #27ae60; }
+    .toast-err { background: #e74c3c; }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+    /* 学员端样式 */
+    .student-body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .student-page { background: white; border-radius: 12px; padding: 16px 24px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+    .student-page h2 { font-size: 18px; color: #2c3e50; }
+    .student-page-right { display: flex; gap: 10px; align-items: center; }
+    .student-content { max-width: 900px; margin: 0 auto; }
+    .exam-card { background: white; border-radius: 16px; margin-bottom: 20px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+    .card-header { padding: 16px 24px; display: flex; align-items: center; gap: 12px; color: white; }
+    .card-header.gushi { background: linear-gradient(135deg, #a8e063 0%, #56ab2f 100%); }
+    .card-header.wenyi { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+    .card-header.xinwen { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+    .card-header.jixing { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: #333 !important; }
+    .card-header h3 { font-size: 16px; }
+    .card-body { padding: 20px 24px; line-height: 1.8; color: #2c3e50; font-size: 15px; white-space: pre-wrap; }
+    .user-name { color: #7f8c8d; font-size: 14px; margin-right: 10px; }
+  </style>
+</head>
+<body>
+
+  <!-- 登录页 -->
+  <div id="page-login" class="page active">
+    <div class="login-box">
+      <h2>🎓 考试系统</h2>
+      <div class="login-tabs">
+        <div class="login-tab active" onclick="showLogin('student', this)">学员登录</div>
+        <div class="login-tab" onclick="showLogin('admin', this)">管理员入口</div>
+      </div>
+
+      <!-- 学员登录 -->
+      <div id="login-student">
+        <div class="form-group">
+          <label>用户名</label>
+          <input type="text" id="student-username" placeholder="请输入用户名">
+        </div>
+        <div class="form-group">
+          <label>密码</label>
+          <input type="password" id="student-password" placeholder="请输入密码">
+        </div>
+        <button class="btn btn-primary" style="width:100%;padding:14px;" onclick="doStudentLogin()">登 录</button>
+      </div>
+
+      <!-- 管理员登录 -->
+      <div id="login-admin" style="display:none;">
+        <div class="form-group">
+          <label>管理员密钥</label>
+          <input type="password" id="admin-password" placeholder="请输入管理员密钥">
+        </div>
+        <button class="btn btn-primary" style="width:100%;padding:14px;" onclick="doAdminLogin()">登 录</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理员端 -->
+  <div id="page-admin" class="page">
+    <div class="container">
+      <h1>📚 考试系统 - 管理员端</h1>
+      
+      <div style="text-align:right;margin-bottom:20px;">
+        <button class="btn btn-sm" onclick="goHome()">🏠 返回登录</button>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('questions', this)">题库管理</button>
+        <button class="tab" onclick="switchTab('students', this)">学员管理</button>
+      </div>
+
+      <div id="panel-questions" class="panel active">
+        <div class="stats" id="q-stats"></div>
+        <h3 class="section-title">添加题目</h3>
+        <div class="form-group">
+          <label>题目类别</label>
+          <select id="q-category">
+            <option value="古诗词">📜 古诗词</option>
+            <option value="文艺稿件">🎭 文艺稿件</option>
+            <option value="新闻播报">📰 新闻播报</option>
+            <option value="即兴评述">💡 即兴评述</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>题目内容</label>
+          <textarea id="q-content" placeholder="请输入题目内容..."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="addQuestion()">➕ 添加题目</button>
+
+        <h3 class="section-title" style="margin-top:30px;">题库列表</h3>
+        <div id="q-list"></div>
+      </div>
+
+      <div id="panel-students" class="panel">
+        <h3 class="section-title">添加学员</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>用户名</label>
+            <input type="text" id="s-username" placeholder="如 zhangsan">
+          </div>
+          <div class="form-group">
+            <label>姓名</label>
+            <input type="text" id="s-name" placeholder="如 张三">
+          </div>
+          <div class="form-group">
+            <label>密码</label>
+            <input type="text" id="s-password" placeholder="默认 123456">
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="addStudent()">➕ 添加学员</button>
+
+        <h3 class="section-title" style="margin-top:30px;">学员列表</h3>
+        <div id="s-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 学员端 -->
+  <div id="page-student" class="page student-body">
+    <div class="student-content">
+      <div class="student-page">
+        <h2>📋 我的套题</h2>
+        <div class="student-page-right">
+          <span class="user-name" id="user-name"></span>
+          <button class="btn btn-sm btn-primary" onclick="refreshExam()">🔄 刷新</button>
+          <button class="btn btn-sm btn-danger" onclick="doLogout()">退出</button>
+        </div>
+      </div>
+      <div id="exam-content">
+        <div style="text-align:center;padding:60px;color:white;font-size:18px;">加载中...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Supabase 配置
+    const SUPABASE_URL = 'https://pifhmjjwyqpzqsmutcib.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpZmhtamp3eXFwenFzbXV0Y2liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUyMDMyMzYsImV4cCI6MjA5MDc3OTIzNn0.tjPOVKoQN7fJuwFRAynxumYpImy26IZlvnnLEpw336w';
+    const ADMIN_PASSWORD = 'admin123';
+
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentStudent = null;
+
+    // Toast
+    function toast(msg, ok = true) {
+      const el = document.createElement('div');
+      el.className = 'toast ' + (ok ? 'toast-ok' : 'toast-err');
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 2500);
+    }
+
+    // 页面切换
+    function showPage(id) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById('page-' + id).classList.add('active');
+    }
+
+    // 登录方式切换
+    function showLogin(type, btn) {
+      document.querySelectorAll('.login-tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('login-student').style.display = type === 'student' ? 'block' : 'none';
+      document.getElementById('login-admin').style.display = type === 'admin' ? 'block' : 'none';
+    }
+
+    // 学员登录
+    async function doStudentLogin() {
+      const username = document.getElementById('student-username').value.trim();
+      const password = document.getElementById('student-password').value.trim();
+      if (!username || !password) return toast('请输入用户名和密码', false);
+
+      const { data, error } = await sb.from('students').select('*').eq('username', username).eq('password', password).single();
+      if (error || !data) return toast('用户名或密码错误', false);
+
+      currentStudent = data;
+      document.getElementById('user-name').textContent = data.name;
+      showPage('student');
+      loadExam();
+    }
+
+    // 管理员登录
+    function doAdminLogin() {
+      const key = document.getElementById('admin-password').value.trim();
+      if (key === ADMIN_PASSWORD) {
+        showPage('admin');
+        loadQuestions();
+        loadStudents();
+      } else {
+        toast('密钥错误', false);
+      }
+    }
+
+    // 退出
+    function doLogout() {
+      currentStudent = null;
+      document.getElementById('student-username').value = '';
+      document.getElementById('student-password').value = '';
+      showPage('login');
+    }
+
+    function goHome() {
+      showPage('login');
+    }
+
+    // Tab 切换
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('panel-' + name).classList.add('active');
+    }
+
+    // ========== 题库 ==========
+    async function loadQuestions() {
+      const { data, error } = await sb.from('questions').select('*').order('created_at', { ascending: false });
+      if (error) return toast('加载失败', false);
+      renderQuestionStats(data);
+      renderQuestionList(data);
+    }
+
+    function renderQuestionStats(questions) {
+      const counts = { '古诗词': 0, '文艺稿件': 0, '新闻播报': 0, '即兴评述': 0 };
+      const icons = { '古诗词': '📜', '文艺稿件': '🎭', '新闻播报': '📰', '即兴评述': '💡' };
+      questions.forEach(q => counts[q.category]++);
+      document.getElementById('q-stats').innerHTML = Object.entries(counts).map(([cat, n]) =>
+        `<div class="stat-card"><div class="stat-number">${n}</div><div class="stat-label">${icons[cat]} ${cat}</div></div>`
+      ).join('');
+    }
+
+    function renderQuestionList(questions) {
+      if (!questions.length) { document.getElementById('q-list').innerHTML = '<div class="empty-state">暂无题目</div>'; return; }
+      const tagCls = { '古诗词': 1, '文艺稿件': 2, '新闻播报': 3, '即兴评述': 4 };
+      document.getElementById('q-list').innerHTML = `<table>
+        <thead><tr><th>类别</th><th>内容</th><th>操作</th></tr></thead>
+        <tbody>${questions.map(q => `<tr>
+          <td><span class="tag tag-${tagCls[q.category]}">${q.category}</span></td>
+          <td style="max-width:400px;">${q.content.length > 60 ? q.content.substring(0, 60) + '...' : q.content}</td>
+          <td><button class="btn btn-danger btn-sm" onclick="deleteQuestion(${q.id})">删除</button></td>
+        </tr>`).join('')}</tbody></table>`;
+    }
+
+    async function addQuestion() {
+      const category = document.getElementById('q-category').value;
+      const content = document.getElementById('q-content').value.trim();
+      if (!content) return toast('请输入题目内容', false);
+      const { error } = await sb.from('questions').insert({ category, content });
+      if (error) return toast('添加失败', false);
+      toast('添加成功');
+      document.getElementById('q-content').value = '';
+      loadQuestions();
+    }
+
+    async function deleteQuestion(id) {
+      if (!confirm('确定删除？')) return;
+      await sb.from('questions').delete().eq('id', id);
+      toast('已删除');
+      loadQuestions();
+    }
+
+    // ========== 学员 ==========
+    async function loadStudents() {
+      const { data: students } = await sb.from('students').select('*').order('created_at', { ascending: false });
+      const { data: exams } = await sb.from('exam_sets').select('student_id');
+      const examStudents = new Set((exams || []).map(e => e.student_id));
+
+      if (!students || !students.length) { document.getElementById('s-list').innerHTML = '<div class="empty-state">暂无学员</div>'; return; }
+      document.getElementById('s-list').innerHTML = `<table>
+        <thead><tr><th>用户名</th><th>姓名</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>${students.map(s => `<tr>
+          <td><code>${s.username}</code></td>
+          <td>${s.name}</td>
+          <td>${examStudents.has(s.id) ? '<span style="color:#27ae60;">✓ 已分配</span>' : '<span style="color:#e74c3c;">✗ 未分配</span>'}</td>
+          <td class="td-actions">
+            ${examStudents.has(s.id)
+              ? `<button class="btn btn-warning btn-sm" onclick="reassignExam(${s.id})">🔄 更换</button>`
+              : `<button class="btn btn-success btn-sm" onclick="assignExam(${s.id})">📋 分配</button>`
+            }
+            <button class="btn btn-danger btn-sm" onclick="deleteStudent(${s.id})">删除</button>
+          </td>
+        </tr>`).join('')}</tbody></table>`;
+    }
+
+    async function addStudent() {
+      const username = document.getElementById('s-username').value.trim();
+      const name = document.getElementById('s-name').value.trim();
+      const password = document.getElementById('s-password').value.trim() || '123456';
+      if (!username || !name) return toast('请填写用户名和姓名', false);
+      const { error } = await sb.from('students').insert({ username, name, password });
+      if (error) return toast('添加失败: ' + error.message, false);
+      toast('添加成功');
+      document.getElementById('s-username').value = '';
+      document.getElementById('s-name').value = '';
+      document.getElementById('s-password').value = '';
+      loadStudents();
+    }
+
+    async function deleteStudent(id) {
+      if (!confirm('确定删除？')) return;
+      await sb.from('exam_sets').delete().eq('student_id', id);
+      await sb.from('students').delete().eq('id', id);
+      toast('已删除');
+      loadStudents();
+    }
+
+    // 套题分配
+    async function assignExam(studentId) {
+      const categories = ['古诗词', '文艺稿件', '新闻播报', '即兴评述'];
+      try {
+        for (const cat of categories) {
+          const { data: qs } = await sb.from('questions').select('id').eq('category', cat);
+          if (!qs || !qs.length) { toast(cat + '题库为空', false); return; }
+          const rand = qs[Math.floor(Math.random() * qs.length)];
+          await sb.from('exam_sets').upsert({ student_id: studentId, question_id: rand.id, category: cat }, { onConflict: 'student_id,category' });
+        }
+        toast('分配成功');
+        loadStudents();
+      } catch (e) { toast('分配失败', false); }
+    }
+
+    async function reassignExam(studentId) {
+      const categories = ['古诗词', '文艺稿件', '新闻播报', '即兴评述'];
+      try {
+        for (const cat of categories) {
+          const { data: qs } = await sb.from('questions').select('id').eq('category', cat);
+          if (!qs || !qs.length) continue;
+          const rand = qs[Math.floor(Math.random() * qs.length)];
+          await sb.from('exam_sets').update({ question_id: rand.id }).eq('student_id', studentId).eq('category', cat);
+        }
+        toast('已更新');
+        loadStudents();
+      } catch (e) { toast('更新失败', false); }
+    }
+
+    // 学员查看套题
+    async function loadExam() {
+      if (!currentStudent) return;
+      document.getElementById('exam-content').innerHTML = '<div style="text-align:center;padding:60px;color:white;">加载中...</div>';
+
+      const { data } = await sb.from('exam_sets').select(`category, questions (content)`).eq('student_id', currentStudent.id);
+
+      if (!data || !data.length) {
+        document.getElementById('exam-content').innerHTML = `<div class="empty-state"><h2>📭 暂未分配套题</h2><p>请联系管理员</p></div>`;
+        return;
+      }
+
+      const order = { '古诗词': 1, '文艺稿件': 2, '新闻播报': 3, '即兴评述': 4 };
+      const sorted = data.sort((a, b) => order[a.category] - order[b.category]);
+      const icons = { '古诗词': '📜', '文艺稿件': '🎭', '新闻播报': '📰', '即兴评述': '💡' };
+
+      document.getElementById('exam-content').innerHTML = sorted.map(item => `
+        <div class="exam-card">
+          <div class="card-header ${item.category}">
+            <span style="font-size:20px;">${icons[item.category]}</span>
+            <h3>${item.category}</h3>
+          </div>
+          <div class="card-body">${item.questions.content}</div>
+        </div>
+      `).join('');
+    }
+
+    function refreshExam() {
+      loadExam();
+      toast('已刷新');
+    }
+
+    // 回车登录
+    document.getElementById('student-password').addEventListener('keypress', e => { if (e.key === 'Enter') doStudentLogin(); });
+    document.getElementById('admin-password').addEventListener('keypress', e => { if (e.key === 'Enter') doAdminLogin(); });
+  </script>
+</body>
+</html>
